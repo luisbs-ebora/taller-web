@@ -1,12 +1,23 @@
-// escena.js — Clase animada del Tema 2: a la izquierda VS Code, a la derecha el navegador.
-// Los pasos (pasos.js) usan el ctx de aquí: crear ficheros, escribir código, ver la página, ratón, bocadillos…
+// escena.js — Clases animadas: a la izquierda VS Code, a la derecha el navegador.
+// La usan «Mi primer sitio web» (Tema 2, pasos.js) y «Mi primera hoja de estilos» (Tema 3, pasos-css.js).
+// Los pasos usan el ctx de aquí: crear ficheros, escribir código, ver la página, ratón, bocadillos…
+// Los ficheros pueden ir en carpetas («css/estilos.css»), y el navegador carga las hojas enlazadas con <link>.
 import { h } from '../util.js';
 import { animar, esperar, ease, actualizarAnimaciones, cancelarAnimaciones, alMomento, velocidad } from './anim.js';
 import { validar, trocear, VACIOS } from './validador.js';
 import { PASOS, SESIONES } from './pasos.js';
 
 const LENTO = 2.2;
-const RAIZ = 'web-t2';
+
+// Lo que cambia de una clase a otra. Sin argumentos, vistaEscena() es la del Tema 2.
+const CLASE_T2 = {
+  pasos: PASOS, sesiones: SESIONES, raiz: 'web-t2',
+  etiqueta: 'Tema 2 · Creación de páginas web con HTML', h1: 'Mi primer sitio web, paso a paso',
+  lead: 'Escribimos en VS Code y lo vemos en el navegador: el esqueleto, la ficha con listas, imagen y enlaces, el horario, el formulario, las etiquetas de HTML5, el validador y la accesibilidad.',
+  inicio: { titulo: 'Mi primer sitio web', texto: 'Vamos a hacer una web de cuatro páginas, de la carpeta vacía al sitio completo. Pulsa Siguiente (→) para empezar. Cada paso se queda en pantalla hasta que pulses Siguiente.' },
+  fin: { titulo: '¡Sitio web terminado!', texto: 'Cuatro páginas enlazadas con el mismo menú, imágenes con alt, una tabla, un formulario con sus label, vídeo, etiquetas semánticas y sin errores en el validador. Es la lista de comprobación del apartado 4.1.' },
+  inicial: null,
+};
 
 // ---------- Resaltado de código (colores tipo VS Code) ----------
 const escH = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -26,6 +37,25 @@ export function resaltar(linea) {
   }
   return out + escH(linea.slice(i));
 }
+// CSS: selector, propiedad, valor y comentarios. Va línea a línea: «{» abre declaraciones y «}» las cierra.
+export function resaltarCss(linea) {
+  let out = '';
+  const partes = linea.split(/(\/\*.*?(?:\*\/|$))/);
+  for (const parte of partes) {
+    if (!parte) continue;
+    if (parte.startsWith('/*')) { out += `<span class="c-com">${escH(parte)}</span>`; continue; }
+    // trozos separados por llaves: antes de «{» va el selector; entre llaves, las declaraciones
+    const trozos = parte.split(/([{}])/);
+    let dentro = !/\{/.test(parte) && /:/.test(parte) && !/[{}]/.test(parte) && /^\s*[\w-]+\s*:(?!hover)/.test(parte);
+    for (const t of trozos) {
+      if (t === '{') { out += '<span class="c-pun">{</span>'; dentro = true; continue; }
+      if (t === '}') { out += '<span class="c-pun">}</span>'; dentro = false; continue; }
+      if (!dentro) { out += t.trim() ? `<span class="c-sel">${escH(t)}</span>` : escH(t); continue; }
+      out += escH(t).replace(/([\w-]+)(\s*:\s*)([^;]*)(;?)/g, (_, k, dp, v, pc) => `<span class="c-prop">${k}</span>${dp}<span class="c-cval">${v}</span>${pc ? '<span class="c-pun">;</span>' : ''}`);
+    }
+  }
+  return out;
+}
 
 // ---------- Imágenes y vídeos «virtuales» de la carpeta web-t2 ----------
 const svg = s => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
@@ -43,9 +73,19 @@ function mojibake(s) {
   // texto UTF-8 leído como Latin-1: «á» → «Ã¡»
   return s.replace(/[^\x00-\x7f]/g, c => unescape(encodeURIComponent(c)));
 }
-export function paginaDe(codigo, nombre) {
+// leer(ruta): contenido de otro fichero de la carpeta (para las hojas de estilo enlazadas), o undefined si no existe
+export function paginaDe(codigo, nombre, leer = () => undefined) {
   let html = codigo;
   if (!/<meta\s+charset\s*=/i.test(html)) html = mojibake(html);
+  // <link rel="stylesheet" href="…">: si el fichero existe (con la ruta exacta, mayúsculas incluidas), se mete su CSS;
+  // si no, el navegador no carga nada y tampoco avisa
+  html = html.replace(/<link\b[^>]*>/gi, m => {
+    if (!/\brel\s*=\s*["']?stylesheet/i.test(m)) return m;
+    const href = (m.match(/\bhref\s*=\s*["']([^"']*)["']/i) || [])[1];
+    const base = nombre && nombre.includes('/') ? nombre.slice(0, nombre.lastIndexOf('/') + 1) : '';
+    const css = href !== undefined ? leer(base + href) : undefined;
+    return css === undefined ? '<!-- hoja no encontrada -->' : `<style data-hoja="${escH(href)}">${css.replace(/<\/style/gi, '')}</style>`;
+  });
   html = html.replace(/(<img\b[^>]*?\bsrc=)(["'])([^"']*)\2/gi, (m, a, q, ruta) => activo(ruta) ? `${a}${q}${activo(ruta)}${q} data-ruta="${ruta}"` : m);
   html = html.replace(/<video\b([^>]*)>([\s\S]*?)<\/video>/gi, (m, at) => {
     const ancho = (at.match(/width=["']?(\d+)/) || [])[1] || 320;
@@ -74,27 +114,32 @@ export function paginaDe(codigo, nombre) {
 }
 
 // ---------- La vista ----------
-export async function vistaEscena() {
+export async function vistaEscena(cfg = CLASE_T2) {
+  const PASOS = cfg.pasos, SESIONES = cfg.sesiones;
   /* --- Editor (VS Code de dibujos) --- */
   const explorador = h('ul.tw-arbol');
   const pestanasEd = h('div.tw-pestanas');
   const codigoEl = h('div.tw-codigo', { role: 'region', 'aria-label': 'Código' });
+  const tituloVs = h('b', `${cfg.raiz} — Visual Studio Code`), raizEl = h('div.tw-exp-raiz', '▾ ' + cfg.raiz.toUpperCase());
   const vscode = h('section.tw-vscode', { 'aria-label': 'Visual Studio Code' },
-    h('div.tw-titulo-ventana', h('span.tw-semaforo', h('i'), h('i'), h('i')), h('b', `${RAIZ} — Visual Studio Code`)),
+    h('div.tw-titulo-ventana', h('span.tw-semaforo', h('i'), h('i'), h('i')), tituloVs),
     h('div.tw-vs-cuerpo',
-      h('nav.tw-explorador', h('div.tw-exp-cab', 'EXPLORADOR'), h('div.tw-exp-raiz', '▾ ' + RAIZ.toUpperCase()), explorador),
+      h('nav.tw-explorador', h('div.tw-exp-cab', 'EXPLORADOR'), raizEl, explorador),
       h('div.tw-vs-editor', pestanasEd, codigoEl)));
 
   /* --- Navegador --- */
   const navTitulo = h('span.tw-nav-tit', 'Nueva pestaña');
   const navUrl = h('div.tw-url', '');
+  const navAncho = h('span.tw-ancho', { hidden: true });
   const iframe = h('iframe.tw-vista', { title: 'Vista del navegador', tabindex: '-1' });
+  const vistaEl = h('div.tw-nav-vista');
   const devtools = h('div.tw-devtools', { hidden: true });
   const narrador = h('div.tw-narrador', { hidden: true });
   const navegador = h('section.tw-navegador', { 'aria-label': 'Navegador' },
     h('div.tw-nav-pestanas', h('div.tw-nav-pestana', h('span.tw-favicon', '◆'), navTitulo)),
-    h('div.tw-nav-barra', h('span', '←'), h('span', '→'), h('span.tw-recargar', '⟳'), navUrl),
-    h('div.tw-nav-vista', iframe, narrador), devtools);
+    h('div.tw-nav-barra', h('span', '←'), h('span', '→'), h('span.tw-recargar', '⟳'), navUrl, navAncho),
+    vistaEl, devtools);
+  vistaEl.append(iframe, narrador);
 
   /* --- Lista de pasos, ratón, bocadillos y barra --- */
   const lista = h('ol.tw-lista');
@@ -114,33 +159,40 @@ export async function vistaEscena() {
     h('div.am-clase-controles', bAnt, bRep, bSig, bMal, bVel, bClase));
   const escena = h('div.am-escena.tw-escena', pasosEl, vscode, navegador, raton, capa, barra);
   const el = h('div.animado',
-    h('div.am-cab', h('div', h('span.etiqueta', 'Tema 2 · Creación de páginas web con HTML'), h('h1', 'Mi primer sitio web, paso a paso'),
-      h('p.lead', 'Escribimos en VS Code y lo vemos en el navegador: el esqueleto, la ficha con listas, imagen y enlaces, el horario, el formulario, las etiquetas de HTML5, el validador y la accesibilidad.'))),
+    h('div.am-cab', h('div', h('span.etiqueta', cfg.etiqueta), h('h1', cfg.h1), h('p.lead', cfg.lead))),
     escena,
     h('p.am-atajos', 'Con teclado o presentador: ', h('kbd', '→'), ' o ', h('kbd', 'espacio'), ' siguiente · ', h('kbd', '←'), ' anterior · ', h('kbd', 'R'), ' repetir · ', h('kbd', 'M'), ' error · ', h('kbd', 'L'), ' lento · ', h('kbd', 'F'), ' modo clase · ', h('kbd', 'Esc'), ' salir'));
 
   /* ---------- Estado ---------- */
   let E;                     // estado del sitio
-  let hecho = 0, ocupado = false, generacion = 0, mensajeMal = null, clase = false, raf = 0;
+  let hecho = 0, ocupado = false, generacion = 0, mensajeMal = null, clase = false, raf = 0, ro = null;
   const temporizadores = new Set();
   function estadoNuevo() {
-    return { archivos: new Map(), carpetas: new Map(), abierto: null, pestanas: [], sinGuardar: new Set(), resalte: null, cursor: null,
-      nav: { tipo: 'vacio', archivo: null, url: '', html: '' }, devtools: false, semantica: false };
+    const e = { archivos: new Map(), carpetas: new Map(), abierto: null, pestanas: [], sinGuardar: new Set(), resalte: null, cursor: null,
+      nav: { tipo: 'vacio', archivo: null, url: '', html: '' }, devtools: false, semantica: false, raiz: cfg.raiz, pantalla: null, panel: null };
+    if (cfg.inicial) cfg.inicial(e);
+    return e;
   }
+  const base = n => n.split('/').pop();
+  const icono = n => /\.html?$/.test(n) ? '.html' : /\.css$/.test(n) ? '.css' : '';
 
   /* ---------- Pintar ---------- */
   function pintarExplorador() {
+    tituloVs.textContent = `${E.raiz} — Visual Studio Code`; raizEl.textContent = '▾ ' + E.raiz.toUpperCase();
     const filas = [];
     for (const [c, ficheros] of E.carpetas) {
       filas.push(h('li.carpeta', '▾ ' + c));
       ficheros.forEach(f => filas.push(h('li.fichero.sub' + (f.endsWith('.png') ? '.img' : '.otro'), f)));
+      // los ficheros que se crean dentro de la carpeta (css/estilos.css) se editan como los demás
+      for (const n of E.archivos.keys()) if (n.startsWith(c + '/'))
+        filas.push(h('li.fichero.sub' + (n === E.abierto ? '.activo' : '') + icono(n), { 'data-ruta': n }, base(n)));
     }
-    for (const n of E.archivos.keys()) filas.push(h('li.fichero' + (n === E.abierto ? '.activo' : '') + (/\.html$/.test(n) ? '.html' : ''), n));
+    for (const n of E.archivos.keys()) if (!n.includes('/')) filas.push(h('li.fichero' + (n === E.abierto ? '.activo' : '') + icono(n), { 'data-ruta': n }, n));
     explorador.replaceChildren(...filas);
   }
   function pintarPestanas() {
     pestanasEd.replaceChildren(...E.pestanas.map(n => h('span.tw-pest' + (n === E.abierto ? '.activa' : ''),
-      h('i.ico' + (/\.html$/.test(n) ? '.html' : '')), n, E.sinGuardar.has(n) ? h('b.punto', '●') : h('b.x', '×'))));
+      h('i.ico' + icono(n)), base(n), E.sinGuardar.has(n) ? h('b.punto', '●') : h('b.x', '×'))));
   }
   function pintarCodigo() {
     const txt = E.abierto ? E.archivos.get(E.abierto) || '' : '';
@@ -152,7 +204,7 @@ export async function vistaEscena() {
       const ini = pos, fin = pos + l.length; pos = fin + 1;
       const marcada = E.resalte && fin >= r0 && ini < r1 && !(ini === r1);
       const d = h('div.tw-linea' + (marcada ? '.nueva' : ''), h('span.n', String(i + 1)));
-      const c = h('span.t'); c.innerHTML = resaltar(l) || ' ';
+      const c = h('span.t'); c.innerHTML = (/\.css$/.test(E.abierto) ? resaltarCss(l) : resaltar(l)) || ' ';
       d.append(c);
       if (E.cursor !== null && E.cursor >= ini && E.cursor <= fin) d.classList.add('cursor');
       return d;
@@ -175,8 +227,8 @@ export async function vistaEscena() {
       const cod = E.archivos.get(n.archivo);
       if (cod === undefined) html = pagina404(n.archivo);
       else if (!/\.html?$/.test(n.archivo)) html = `<pre style="font:14px monospace;white-space:pre-wrap;margin:10px">${escH(cod)}</pre>`;
-      else html = paginaDe(cod, n.archivo);
-      navUrl.textContent = !n.archivo ? '' : n.servidor ? `https://lucia.ejemplo.es/${n.archivo}` : `file:///C:/Users/Lucia/Documents/${RAIZ}/${n.archivo}`;
+      else html = paginaDe(cod, n.archivo, ruta => E.archivos.get(ruta));
+      navUrl.textContent = !n.archivo ? '' : n.servidor ? `https://lucia.ejemplo.es/${n.archivo}` : `file:///C:/Users/Lucia/Documents/${E.raiz}/${n.archivo}`;
     } else if (n.tipo === 'html') { html = n.html; navUrl.textContent = n.url; }
     else { html = '<body style="margin:0;background:#fff"></body>'; navUrl.textContent = ''; }
     if (html !== htmlCargado) {
@@ -184,11 +236,38 @@ export async function vistaEscena() {
       cargando = new Promise(res => { iframe.onload = () => { prepararVista(); res(); }; });
       iframe.srcdoc = html;
     }
+    ajustarPantalla(html);
+  }
+  // Ancho de la pantalla que se simula. Sin nada: el del hueco del navegador. 'escritorio': 1100 px reducidos para que
+  // quepan. 'movil': 380 px; y si la página no tiene la etiqueta viewport, el móvil la dibuja a 980 px y la encoge,
+  // como hacen los móviles de verdad.
+  const ESCRITORIO = 1100, MOVIL = 380, SIN_VIEWPORT = 980;
+  let ultimoHtml = '';
+  function ajustarPantalla(html = ultimoHtml) {
+    ultimoHtml = html;
+    const modo = E.pantalla;
+    vistaEl.classList.toggle('movil', modo === 'movil');
+    navAncho.hidden = !modo;
+    if (!modo) { iframe.style.cssText = ''; return; }
+    const cw = vistaEl.clientWidth, ch = vistaEl.clientHeight;
+    if (!cw || !ch) return;
+    if (modo === 'escritorio') {
+      const k = Math.min(1, cw / ESCRITORIO);
+      iframe.style.cssText = `position:absolute;left:0;top:0;width:${ESCRITORIO}px;height:${ch / k}px;transform:scale(${k});transform-origin:0 0`;
+      navAncho.textContent = `🖥 Escritorio · ${ESCRITORIO} px`;
+    } else {
+      const viewport = /<meta\s+name=["']viewport["']/i.test(html);
+      const virtual = viewport ? MOVIL : SIN_VIEWPORT;
+      const marco = Math.min(MOVIL, cw - 24), k = marco / virtual;
+      iframe.style.cssText = `position:absolute;left:${(cw - marco) / 2}px;top:0;width:${virtual}px;height:${ch / k}px;transform:scale(${k});transform-origin:0 0`;
+      navAncho.textContent = `📱 Móvil · ${MOVIL} px` + (viewport ? '' : ' · sin viewport');
+    }
   }
   function prepararVista() {
     const d = iframe.contentDocument;
     if (!d) return;
     if (E.semantica) d.documentElement.classList.add('tw-sem');
+    if (E.panel) pintarDevtools();
     const t = d.title && d.title.trim();
     navTitulo.textContent = E.nav.tipo === 'archivo' ? (t || E.nav.archivo || 'Sin título') : (t || E.nav.url);
     // enlaces y formularios: los gestiona la escena (así funcionan sin servidor)
@@ -200,7 +279,7 @@ export async function vistaEscena() {
       if (/^(https?:)?\/\//.test(href)) burbuja(`Se abriría ${href}${a.target === '_blank' ? ' en una pestaña nueva' : ''}`, { el: a, doc: true });
       else if (/^mailto:/.test(href)) burbuja('Se abriría el programa de correo', { el: a, doc: true });
       else if (href.startsWith('#')) {}
-      else { E.nav = { tipo: 'archivo', archivo: decodeURI(href) }; pintarNavegador(); }
+      else { E.nav = { tipo: 'archivo', archivo: decodeURI(href) }; pintarNavegador(); pintarDevtools(); }
     });
     d.addEventListener('submit', ev => { ev.preventDefault(); enviarFormulario(ev.target); }, true);
   }
@@ -228,6 +307,8 @@ export async function vistaEscena() {
     devtools.hidden = !E.devtools;
     navegador.classList.toggle('con-devtools', E.devtools);
     if (!E.devtools) return;
+    // Un panel a medida (Estilos, Calculado…), hecho por el paso con lo que hay de verdad en la vista
+    if (E.panel) { devtools.replaceChildren(E.panel(iframe.contentDocument, h)); return; }
     const cod = E.nav.tipo === 'archivo' ? E.archivos.get(E.nav.archivo) || '' : '';
     let prof = 0;
     const filas = [];
@@ -262,7 +343,8 @@ export async function vistaEscena() {
       const e = o.el || (d && d.querySelectorAll(o.css)[o.i || 0]);
       if (!e) return { x: base.width * 0.7, y: base.height * 0.3 };
       const f = iframe.getBoundingClientRect(), q = e.getBoundingClientRect();
-      r = { left: f.left + q.left, top: f.top + q.top, width: q.width, height: q.height };
+      const k = iframe.offsetWidth ? f.width / iframe.offsetWidth : 1;   // la vista puede ir encogida (escritorio o móvil)
+      r = { left: f.left + q.left * k, top: f.top + q.top * k, width: q.width * k, height: q.height * k };
       if (r.top < f.top) r.top = f.top + 10;
       if (r.top > f.bottom - 10) r.top = f.bottom - 30;
     } else if (o.dom) r = o.dom.getBoundingClientRect();
@@ -339,7 +421,7 @@ export async function vistaEscena() {
       if (!E.pestanas.includes(nombre)) E.pestanas.push(nombre);
       E.abierto = nombre; E.resalte = null; E.cursor = 0;
       pintarExplorador(); pintarPestanas(); pintarCodigo();
-      if (!velocidad.instantaneo) { [...explorador.children].find(li => li.textContent === nombre)?.classList.add('aparece'); await esperar(500); }
+      if (!velocidad.instantaneo) { [...explorador.children].find(li => li.dataset.ruta === nombre)?.classList.add('aparece'); await esperar(500); }
     },
     async abrir(nombre) {
       if (!E.pestanas.includes(nombre)) E.pestanas.push(nombre);
@@ -448,6 +530,39 @@ export async function vistaEscena() {
       await esperar(500);
       narrador.hidden = true;
     },
+    // Cambia el nombre de la carpeta abierta (copiar web-t2 como web-t3)
+    raiz(nombre) { E.raiz = nombre; pintarExplorador(); },
+    // Pantalla simulada: null, 'escritorio' o 'movil'
+    async pantalla(modo) {
+      E.pantalla = modo; ajustarPantalla();
+      if (!velocidad.instantaneo) { navegador.classList.add('recargando'); await esperar(450); navegador.classList.remove('recargando'); }
+    },
+    // Herramientas F12 con un panel a medida: fn(doc, h) devuelve el contenido
+    panel(fn) { E.panel = fn; E.devtools = !!fn; pintarDevtools(); },
+    // Señala un trozo del código sin cambiarlo
+    async senalar(nombre, texto) {
+      if (E.abierto !== nombre) await ctx.abrir(nombre);
+      const c = E.archivos.get(nombre) || '', i = c.indexOf(texto);
+      if (i < 0) throw new Error(`No encuentro «${texto}» en ${nombre}`);
+      E.resalte = [i, i + texto.length]; E.cursor = i; pintarCodigo();
+      if (!velocidad.instantaneo) await esperar(600);
+    },
+    // Pasa el ratón por encima de un elemento de la vista: se aplican sus reglas :hover
+    async hover(css, i = 0, ms = 2200) {
+      if (velocidad.instantaneo) return;
+      const d = iframe.contentDocument, e = d && d.querySelectorAll(css)[i];
+      if (!e) return;
+      for (const hoja of d.styleSheets) {
+        let reglas; try { reglas = [...hoja.cssRules]; } catch (x) { continue; }
+        for (const r of reglas) if (r.selectorText && r.selectorText.includes(':hover')) {
+          try { hoja.insertRule(r.cssText.replace(/:hover/g, '.tw-hover'), hoja.cssRules.length); } catch (x) {}
+        }
+      }
+      await moverRaton({ el: e, doc: true });
+      e.classList.add('tw-hover');
+      despues(ms * velocidad.factor, () => e.classList.remove('tw-hover'));
+      await esperar(ms * 0.6);
+    },
     // Simula enviar el formulario de la vista
     enviar() { const f = iframe.contentDocument?.querySelector('form'); return f ? enviarFormulario(f) : false; },
     doc: () => iframe.contentDocument,
@@ -460,7 +575,8 @@ export async function vistaEscena() {
     capa.replaceChildren(); raton.classList.remove('visible'); narrador.hidden = true;
     E = estadoNuevo();
     ocupado = true;
-    await alMomento(async () => { for (let i = 0; i < n; i++) await PASOS[i].hacer(ctx); });
+    // igual que al avanzar paso a paso: lo que deja a la vista un paso (F12, cajas semánticas) se quita al hacer el siguiente
+    await alMomento(async () => { for (let i = 0; i < n; i++) { if (i) { E.semantica = false; E.devtools = false; E.panel = null; } await PASOS[i].hacer(ctx); } });
     if (mia !== generacion) return false;
     E.resalte = null; E.cursor = null;
     hecho = n; ocupado = false; enCurso = null;
@@ -481,7 +597,7 @@ export async function vistaEscena() {
     ocupado = true; mensajeMal = null; enCurso = i; fin = false; pendiente = false; quitado = false; refrescar();
     // lo que se quedó a la vista en el paso anterior (cajas semánticas, F12) se quita al avanzar
     if (E.semantica) ctx.semantica(false);
-    if (E.devtools) ctx.devtools(false);
+    if (E.devtools) { E.panel = null; ctx.devtools(false); }
     try { await PASOS[i].hacer(ctx); } catch (e) { console.error(e); }
     if (mia !== generacion) return;
     raton.classList.remove('visible');
@@ -496,7 +612,11 @@ export async function vistaEscena() {
     if (!(await construir(i))) return;
     const mia = generacion;
     ocupado = true; mensajeMal = p; enCurso = i; refrescar();
-    try { await p.mal(ctx); await esperar(1500); } catch (e) { console.error(e); }
+    // como al avanzar: lo que dejó a la vista el paso anterior (F12, cajas semánticas) se quita
+    if (E.semantica) ctx.semantica(false);
+    if (E.devtools) { E.panel = null; ctx.devtools(false); }
+    try { await p.mal(ctx); escena.dataset.mal = 'visto'; await esperar(1500); } catch (e) { console.error(e); }
+    delete escena.dataset.mal;
     if (mia !== generacion) return;
     enCurso = null;
     await construir(i + 1);
@@ -528,15 +648,15 @@ export async function vistaEscena() {
       cTitulo.textContent = mensajeMal.tituloMal; cTexto.textContent = mensajeMal.textoMal;
     } else if (fin) {
       cPaso.textContent = 'Terminado';
-      cTitulo.textContent = '¡Sitio web terminado!';
-      cTexto.textContent = 'Cuatro páginas enlazadas con el mismo menú, imágenes con alt, una tabla, un formulario con sus label, vídeo, etiquetas semánticas y sin errores en el validador. Es la lista de comprobación del apartado 4.1.';
+      cTitulo.textContent = cfg.fin.titulo;
+      cTexto.textContent = cfg.fin.texto;
     } else if (p) {
       cPaso.textContent = `Paso ${iv + 1} de ${PASOS.length} · ${SESIONES[p.sesion]}`;
       cTitulo.textContent = p.nombre; cTexto.textContent = quitado && p.textoQuitar ? p.textoQuitar : p.texto;
     } else {
-      cPaso.textContent = `${PASOS.length} pasos · 4 sesiones`;
-      cTitulo.textContent = 'Mi primer sitio web';
-      cTexto.textContent = 'Vamos a hacer una web de cuatro páginas, de la carpeta vacía al sitio completo. Pulsa Siguiente (→) para empezar. Cada paso se queda en pantalla hasta que pulses Siguiente.';
+      cPaso.textContent = `${PASOS.length} pasos · ${SESIONES.length} sesiones`;
+      cTitulo.textContent = cfg.inicio.titulo;
+      cTexto.textContent = cfg.inicio.texto;
     }
     bAnt.disabled = ocupado || (hecho === 0 && !fin);
     bRep.disabled = ocupado || hecho === 0 || fin;
@@ -602,6 +722,7 @@ export async function vistaEscena() {
     montado() {
       addEventListener('keydown', alTeclado);
       document.addEventListener('fullscreenchange', alCambiarPantalla);
+      ro = new ResizeObserver(() => ajustarPantalla()); ro.observe(vistaEl);
       const bucle = t => { actualizarAnimaciones(t); raf = requestAnimationFrame(bucle); };
       raf = requestAnimationFrame(bucle);
       construir(0);
@@ -610,6 +731,7 @@ export async function vistaEscena() {
       generacion++;
       cancelarAnimaciones(); velocidad.factor = 1;
       cancelAnimationFrame(raf);
+      if (ro) ro.disconnect();
       temporizadores.forEach(clearTimeout);
       removeEventListener('keydown', alTeclado);
       document.removeEventListener('fullscreenchange', alCambiarPantalla);
