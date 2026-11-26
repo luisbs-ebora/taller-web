@@ -14,7 +14,8 @@ export const INDICE = {
         resumen: 'Dar forma a la página con una hoja de estilos: selectores, colores, medidas y cajas.',
         items: [
           { href: '#/css-clase', titulo: 'Mi primera hoja de estilos', texto: 'Las dos primeras sesiones del tema en 18 pasos: enlazar la hoja, reglas y selectores, colores, medidas, la cascada, el modelo de caja, Flexbox y la versión para el móvil. Cada paso tiene su «¿Y si lo hago mal?».', chip: 'Clase' },
-          { href: '#/css', titulo: 'Iguala la página (CSS)', texto: 'El HTML está bien, pero la hoja de estilos tiene 5 fallos: selectores, unidades, puntos y comas… Corrígela hasta que tu página se vea como el modelo.', chip: 'Sin nota' }
+          { href: '#/css', titulo: 'Iguala la página (CSS)', texto: 'El HTML está bien, pero la hoja de estilos tiene 5 fallos: selectores, unidades, puntos y comas… Corrígela hasta que tu página se vea como el modelo.', chip: 'Sin nota' },
+          { href: '#/coloca', titulo: 'Coloca la página (Flexbox)', texto: 'La página de un taller de bicis tiene colores y letra, pero nada colocado. Usa Flexbox, márgenes y una @media para cumplir los objetivos en el escritorio y en el móvil a la vez.', chip: 'Sin nota' }
         ] }
     ] }
   ]

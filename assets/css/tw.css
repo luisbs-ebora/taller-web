@@ -231,3 +231,22 @@
   .tw-barra .am-clase-controles { grid-template-columns: repeat(2, 1fr); }
   .tw-barra .am-clase-controles .am-btn { font-size: 14px; padding: 8px 6px; }
 }
+
+/* ---------- Práctica «Coloca la página» ---------- */
+.tw-co-rejilla { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.7fr); gap: 14px; height: min(72vh, 680px); min-height: 460px; }
+.tw-co-vistas { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 10px; min-height: 0; }
+.tw-co-pantalla { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #fff; }
+.tw-co-marco { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; background: #fff; }
+.tw-co-caso { font: 700 15px var(--f-mono); background: var(--papel-2); border: 2px solid var(--tinta); border-radius: 999px; padding: 4px 12px; }
+.tw-co-avisos { display: grid; gap: 8px; margin-bottom: 8px; }
+.tw-co-aviso { margin: 0; background: #ffe9c7; border: 2px solid var(--ambar); border-radius: 12px; padding: 8px 12px; }
+.tw-bien .btn { margin-left: 8px; }
+@media (max-width: 1100px) {
+  .tw-co-rejilla { grid-template-columns: 1fr; height: auto; }
+  .tw-co-rejilla .tw-p-editor { height: 50vh; }
+  .tw-co-vistas { grid-template-columns: 1fr; }
+  .tw-co-vistas .tw-p-vista { height: 420px; }
+  .tw-co-movil { max-width: 380px; width: 100%; justify-self: center; }
+}
+/* Que las líneas largas del HTML no ensanchen la página en el móvil (tiene su propia barra) */
+.tw-practica > *, .tw-p-abajo > * { min-width: 0; }
