@@ -537,7 +537,7 @@ function inicial(E) {
 
 export const CLASE_CSS = {
   pasos: PASOS_CSS, sesiones: SESIONES_CSS, raiz: 'web-t2', inicial,
-  etiqueta: 'Tema 3 · Hojas de estilo con CSS', h1: 'Mi primera hoja de estilos, paso a paso',
+  etiqueta: 'Tema 3 · Hojas de estilo y scripts de navegador', h1: 'Mi primera hoja de estilos, paso a paso',
   lead: 'Partimos de la web del Tema 2 y le damos aspecto con CSS: la hoja enlazada, reglas y selectores, colores, medidas y texto, la cascada, el modelo de caja, Flexbox y la versión para el móvil.',
   inicio: { titulo: 'Mi primera hoja de estilos', texto: 'Partimos de la carpeta web-t2 del tema anterior: cuatro páginas que funcionan, pero en blanco y negro. Pulsa Siguiente (→) para empezar. Cada paso se queda en pantalla hasta que pulses Siguiente.' },
   fin: { titulo: '¡Hoja de estilos terminada!', texto: 'Una sola hoja enlazada en las cuatro páginas: colores, letra, clase e id, menú con :hover, tarjetas con su caja, contenido centrado, Flexbox y una @media para el móvil. Es el ejemplo completo del apartado 5 de la Sección 2.' },
