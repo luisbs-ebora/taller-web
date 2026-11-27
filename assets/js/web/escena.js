@@ -3,11 +3,13 @@
 // Los pasos usan el ctx de aquí: crear ficheros, escribir código, ver la página, ratón, bocadillos…
 // Los ficheros pueden ir en carpetas («css/estilos.css»), y el navegador carga las hojas enlazadas con <link>.
 import { h } from '../util.js';
-import { animar, esperar, ease, actualizarAnimaciones, cancelarAnimaciones, alMomento, velocidad } from './anim.js';
+import { animar, esperar, ease, actualizarAnimaciones, cancelarAnimaciones, alMomento, velocidad, pausar, enReloj, quitarReloj } from './anim.js';
 import { validar, trocear, VACIOS } from './validador.js';
 import { PASOS, SESIONES } from './pasos.js';
 
-const LENTO = 2.2;
+// Velocidades: normal, lenta y muy lenta. La elegida se recuerda en el navegador.
+const VELOCIDADES = [[1, 'normal'], [2.2, 'lenta'], [4, 'muy lenta']];
+const CLAVE_VEL = 'taller-web-velocidad-clase';
 
 // Lo que cambia de una clase a otra. Sin argumentos, vistaEscena() es la del Tema 2.
 const CLASE_T2 = {
@@ -161,7 +163,7 @@ export async function vistaEscena(cfg = CLASE_T2) {
   const el = h('div.animado',
     h('div.am-cab', h('div', h('span.etiqueta', cfg.etiqueta), h('h1', cfg.h1), h('p.lead', cfg.lead))),
     escena,
-    h('p.am-atajos', 'Con teclado o presentador: ', h('kbd', '→'), ' o ', h('kbd', 'espacio'), ' siguiente · ', h('kbd', '←'), ' anterior · ', h('kbd', 'R'), ' repetir · ', h('kbd', 'M'), ' error · ', h('kbd', 'L'), ' lento · ', h('kbd', 'F'), ' modo clase · ', h('kbd', 'Esc'), ' salir'));
+    h('p.am-atajos', 'Con teclado o presentador: ', h('kbd', '→'), ' o ', h('kbd', 'espacio'), ' siguiente · ', h('kbd', '←'), ' anterior · ', h('kbd', 'P'), ' pausa (también → o espacio mientras se mueve) · ', h('kbd', 'R'), ' repetir · ', h('kbd', 'M'), ' error · ', h('kbd', 'L'), ' velocidad · ', h('kbd', 'F'), ' modo clase · ', h('kbd', 'Esc'), ' salir'));
 
   /* ---------- Estado ---------- */
   let E;                     // estado del sitio
@@ -329,7 +331,7 @@ export async function vistaEscena(cfg = CLASE_T2) {
   }
 
   /* ---------- Efectos ---------- */
-  function despues(ms, fn) { const t = setTimeout(() => { temporizadores.delete(t); fn(); }, ms); temporizadores.add(t); }
+  function despues(ms, fn) { const t = enReloj(ms, () => { temporizadores.delete(t); fn(); }); temporizadores.add(t); }
   // Coordenadas (dentro de la escena) de algo: {linea}, {css, i}, {el, doc}, 'pestana', 'url', 'explorador'
   function punto(o) {
     const base = escena.getBoundingClientRect();
@@ -579,7 +581,7 @@ export async function vistaEscena(cfg = CLASE_T2) {
     await alMomento(async () => { for (let i = 0; i < n; i++) { if (i) { E.semantica = false; E.devtools = false; E.panel = null; } await PASOS[i].hacer(ctx); } });
     if (mia !== generacion) return false;
     E.resalte = null; E.cursor = null;
-    hecho = n; ocupado = false; enCurso = null;
+    hecho = n; ocupado = false; enCurso = null; sinPausa();
     pintarTodo();
     if (n > 0 && PASOS[n - 1].alVer) PASOS[n - 1].alVer(ctx);
     pendiente = n > 0 && !!PASOS[n - 1].quitar; quitado = false;
@@ -601,7 +603,7 @@ export async function vistaEscena(cfg = CLASE_T2) {
     try { await PASOS[i].hacer(ctx); } catch (e) { console.error(e); }
     if (mia !== generacion) return;
     raton.classList.remove('visible');
-    hecho = i + 1; ocupado = false; enCurso = null;
+    hecho = i + 1; ocupado = false; enCurso = null; sinPausa();
     pendiente = !!PASOS[i].quitar;
     refrescar();
   }
@@ -622,8 +624,17 @@ export async function vistaEscena(cfg = CLASE_T2) {
     await construir(i + 1);
     mensajeMal = p; refrescar();
   }
+  // Pausa en mitad de un paso: Siguiente (o la flecha, el espacio o el presentador) para y sigue.
+  function alternarPausa() {
+    if (!ocupado) return;
+    pausar(!velocidad.pausado);
+    escena.classList.toggle('pausada', velocidad.pausado);
+    refrescar();
+  }
+  // Cualquier otro botón quita la pausa antes de hacer lo suyo.
+  function sinPausa() { if (velocidad.pausado) { pausar(false); escena.classList.remove('pausada'); } }
   function siguiente() {
-    if (ocupado) return;
+    if (ocupado) return alternarPausa();
     if (pendiente && !mensajeMal && hecho > 0) {
       pendiente = false; quitado = true;
       PASOS[hecho - 1].quitar(ctx);
@@ -635,10 +646,11 @@ export async function vistaEscena(cfg = CLASE_T2) {
     fin = false; construir(0);
   }
   const anterior = () => { if (ocupado) return;
+    sinPausa();
     if (quitado && hecho > 0) { quitado = false; pendiente = true; PASOS[hecho - 1].alVer?.(ctx); refrescar(); return; }
     if (fin) { fin = false; mensajeMal = null; refrescar(); } else if (hecho > 0) { mensajeMal = null; construir(hecho - 1); } };
-  async function repetir() { if (ocupado || !hecho || fin) return; const n = hecho; if (await construir(n - 1)) hacerPaso(n - 1); }
-  async function irA(i) { if (ocupado) { generacion++; ocupado = false; enCurso = null; } fin = false; mensajeMal = null; if (await construir(i)) hacerPaso(i); }
+  async function repetir() { if (ocupado || !hecho || fin) return; sinPausa(); const n = hecho; if (await construir(n - 1)) hacerPaso(n - 1); }
+  async function irA(i) { sinPausa(); if (ocupado) { generacion++; ocupado = false; enCurso = null; } fin = false; mensajeMal = null; if (await construir(i)) hacerPaso(i); }
 
   function refrescar() {
     const iv = visto(), p = PASOS[iv];
@@ -651,7 +663,7 @@ export async function vistaEscena(cfg = CLASE_T2) {
       cTitulo.textContent = cfg.fin.titulo;
       cTexto.textContent = cfg.fin.texto;
     } else if (p) {
-      cPaso.textContent = `Paso ${iv + 1} de ${PASOS.length} · ${SESIONES[p.sesion]}`;
+      cPaso.textContent = `Paso ${iv + 1} de ${PASOS.length} · ${velocidad.pausado ? 'EN PAUSA' : SESIONES[p.sesion]}`;
       cTitulo.textContent = p.nombre; cTexto.textContent = quitado && p.textoQuitar ? p.textoQuitar : p.texto;
     } else {
       cPaso.textContent = `${PASOS.length} pasos · ${SESIONES.length} sesiones`;
@@ -660,8 +672,10 @@ export async function vistaEscena(cfg = CLASE_T2) {
     }
     bAnt.disabled = ocupado || (hecho === 0 && !fin);
     bRep.disabled = ocupado || hecho === 0 || fin;
-    bSig.disabled = ocupado;
-    bSig.textContent = pendiente && !ocupado && !mensajeMal && p && p.botonQuitar ? p.botonQuitar : hecho === 0 && !ocupado ? 'Empezar ▶' : hecho < PASOS.length || ocupado ? 'Siguiente ▶' : fin ? 'Volver a empezar' : 'Terminar ▶';
+    bSig.disabled = false;
+    bSig.classList.toggle('pausa', ocupado);
+    bSig.title = ocupado ? 'Para el paso aquí para explicarlo (flecha derecha, espacio o P)' : 'Flecha derecha o espacio';
+    bSig.textContent = ocupado ? (velocidad.pausado ? '▶ Seguir' : '⏸ Pausa') : pendiente && !ocupado && !mensajeMal && p && p.botonQuitar ? p.botonQuitar : hecho === 0 && !ocupado ? 'Empezar ▶' : hecho < PASOS.length || ocupado ? 'Siguiente ▶' : fin ? 'Volver a empezar' : 'Terminar ▶';
     bMal.hidden = fin || !p || !p.mal;
     bMal.disabled = ocupado;
     let sesion = -1;
@@ -680,12 +694,17 @@ export async function vistaEscena(cfg = CLASE_T2) {
     }
   }
 
+  function ponerVelocidad(i) {
+    const [f, nombre] = VELOCIDADES[i] || VELOCIDADES[0];
+    velocidad.factor = f;
+    escena.style.setProperty('--am-vel', f);
+    bVel.textContent = 'Velocidad: ' + nombre;
+    bVel.setAttribute('aria-pressed', String(f !== 1));
+    try { localStorage.setItem(CLAVE_VEL, String(i)); } catch (e) {}
+  }
   function cambiarVelocidad() {
-    velocidad.factor = velocidad.factor === 1 ? LENTO : 1;
-    const lento = velocidad.factor !== 1;
-    escena.style.setProperty('--am-vel', velocidad.factor);
-    bVel.textContent = 'Velocidad: ' + (lento ? 'lenta' : 'normal');
-    bVel.setAttribute('aria-pressed', String(lento));
+    const i = VELOCIDADES.findIndex(([f]) => f === velocidad.factor);
+    ponerVelocidad((i + 1) % VELOCIDADES.length);
   }
   async function alternarClase() {
     clase = !clase;
@@ -713,6 +732,7 @@ export async function vistaEscena(cfg = CLASE_T2) {
     else if (k === 'r') repetir();
     else if (k === 'm') verMal();
     else if (k === 'l') cambiarVelocidad();
+    else if (k === 'p') alternarPausa();
     else if (k === 'f') alternarClase();
     else if (k === 'escape' && clase) alternarClase();
   }
@@ -725,6 +745,8 @@ export async function vistaEscena(cfg = CLASE_T2) {
       ro = new ResizeObserver(() => ajustarPantalla()); ro.observe(vistaEl);
       const bucle = t => { actualizarAnimaciones(t); raf = requestAnimationFrame(bucle); };
       raf = requestAnimationFrame(bucle);
+      let v = 0; try { v = +localStorage.getItem(CLAVE_VEL) || 0; } catch (e) {}
+      ponerVelocidad(v);
       construir(0);
     },
     destruir() {
@@ -732,7 +754,7 @@ export async function vistaEscena(cfg = CLASE_T2) {
       cancelarAnimaciones(); velocidad.factor = 1;
       cancelAnimationFrame(raf);
       if (ro) ro.disconnect();
-      temporizadores.forEach(clearTimeout);
+      temporizadores.forEach(quitarReloj); temporizadores.clear();
       removeEventListener('keydown', alTeclado);
       document.removeEventListener('fullscreenchange', alCambiarPantalla);
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});

@@ -19,17 +19,37 @@ export const ease = {
 const activas = new Set();
 let factor = 1;
 let instantaneo = false;
+let pausado = false, tPausa = 0;
+const relojes = new Set();   // temporizadores que se paran con la pausa (bocadillos, marcas)
 
 export const velocidad = {
   get factor() { return factor; },
   set factor(f) { factor = f; },
   get instantaneo() { return instantaneo; },
+  get pausado() { return pausado; },
 };
+
+// Pausa: congela las animaciones y los temporizadores; al seguir, todo continúa donde estaba.
+export function pausar(si) {
+  if (si === pausado) return;
+  const ahora = performance.now();
+  if (si) tPausa = ahora;
+  else {
+    const d = ahora - tPausa;
+    for (const a of activas) a.t0 += d;
+    for (const r of relojes) r.fin += d;
+  }
+  pausado = si;
+}
+
+// Como setTimeout, pero va con el reloj de las animaciones (se para con la pausa).
+export function enReloj(ms, fn) { const r = { fin: (pausado ? tPausa : performance.now()) + ms, fn }; relojes.add(r); return r; }
+export function quitarReloj(r) { relojes.delete(r); }
 
 export function animar(ms, fn, e = ease.suave) {
   if (instantaneo) { fn(e(1), 1); return Promise.resolve(); }
   const dur = reducir ? Math.min(ms, 120) : ms * factor;
-  return new Promise(res => activas.add({ t0: performance.now(), dur, fn, e, res }));
+  return new Promise(res => activas.add({ t0: pausado ? tPausa : performance.now(), dur, fn, e, res }));
 }
 
 export const esperar = ms => animar(ms, () => {}, ease.lineal);
@@ -41,6 +61,8 @@ export async function alMomento(fn) {
 }
 
 export function actualizarAnimaciones(ahora) {
+  if (pausado) return;
+  for (const r of relojes) if (ahora >= r.fin) { relojes.delete(r); r.fn(); }
   for (const a of activas) {
     const p = Math.min(1, Math.max(0, (ahora - a.t0) / a.dur));
     a.fn(a.e(p), p);
@@ -48,4 +70,4 @@ export function actualizarAnimaciones(ahora) {
   }
 }
 
-export function cancelarAnimaciones() { activas.clear(); }
+export function cancelarAnimaciones() { activas.clear(); relojes.clear(); pausado = false; }

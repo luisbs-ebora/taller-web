@@ -250,3 +250,8 @@
 }
 /* Que las líneas largas del HTML no ensanchen la página en el móvil (tiene su propia barra) */
 .tw-practica > *, .tw-p-abajo > * { min-width: 0; }
+
+/* Pausa de la clase: Siguiente se convierte en Pausa / Seguir mientras el paso se mueve */
+.tw-barra .am-btn.am-principal.pausa { background: var(--c-amarillo, #ffd23f); color: #1d2430; text-shadow: none; }
+.am-escena.pausada, .am-escena.pausada * { animation-play-state: paused !important; }
+.am-escena.pausada .am-clase-paso { background: var(--c-amarillo, #ffd23f); color: #1d2430; }
