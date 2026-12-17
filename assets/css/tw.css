@@ -196,7 +196,7 @@
 .tw-ig-rotulo { margin: 0; padding: 4px 12px; font: 700 13px var(--f-mono); background: var(--papel-2); color: var(--tinta); border-bottom: 2px solid var(--tinta); }
 .tw-ig-rotulo.tuya { background: var(--azul-2); }
 .tw-ig-html { margin: 0; padding: 12px 14px; font: 14px/1.5 var(--f-mono); background: var(--superficie); border: 1px solid var(--linea); border-radius: 12px; overflow: auto; max-height: 340px; }
-@media (max-width: 900px) { .tw-ig-vistas { grid-template-rows: 300px 300px; } }
+@media (max-width: 900px) { .tw-ig-vistas { grid-template-rows: auto auto; } }
 /* CSS en el editor (clase del Tema 3) */
 .c-sel { color: #d7ba7d; } .c-prop { color: #9cdcfe; } .c-cval { color: #ce9178; }
 .tw-arbol li.css::before { content: '# '; color: #519aba; font: 700 11px var(--f-mono); }
@@ -255,3 +255,24 @@
 .tw-barra .am-btn.am-principal.pausa { background: var(--c-amarillo, #ffd23f); color: #1d2430; text-shadow: none; }
 .am-escena.pausada, .am-escena.pausada * { animation-play-state: paused !important; }
 .am-escena.pausada .am-clase-paso { background: var(--c-amarillo, #ffd23f); color: #1d2430; }
+
+/* «Arregla el script» (#/js): datos de prueba, las dos consolas y el banco de pruebas (fuera de la vista) */
+.tw-p-cab .ico.js::before { content: 'JS'; color: #e8d44d; font: 700 11px var(--f-mono); }
+.tw-js-datos { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; background: var(--superficie); border: 1px solid var(--linea); border-radius: 12px; padding: 8px 14px; }
+.tw-js-datos input { font: 15px var(--f-mono); padding: 4px 8px; border: 2px solid var(--linea); border-radius: 8px; width: 7em; }
+.tw-js-datos .tw-nota { margin: 0; }
+.tw-js-datos[hidden] { display: none; }
+.tw-p-barra select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
+.tw-js-lineas:empty::before { content: '(vacía: el script todavía no ha escrito nada)'; display: block; padding: 6px 12px; color: #8b9199; }
+.tw-js-consolas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.tw-js-consola { background: #1f1f1f; border: 2px solid var(--tinta); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+.tw-js-cab { margin: 0; padding: 5px 12px; font: 700 13px var(--f-mono); background: var(--papel-2); color: var(--tinta); border-bottom: 2px solid var(--tinta); }
+.tw-js-consola.tuya .tw-js-cab { background: var(--azul-2); }
+.tw-js-lineas { height: 170px; overflow: auto; font: 13px/1.5 var(--f-mono); color: #d4d4d4; }
+.tw-js-lineas > div { display: flex; gap: 12px; justify-content: space-between; padding: 2px 12px; border-bottom: 1px solid #2c2c2c; white-space: pre-wrap; word-break: break-word; }
+.tw-js-lineas small { flex: none; color: #9aa0a6; text-decoration: underline; }
+.tw-js-lineas .err { background: #4b1414; color: #ffb3b3; border-bottom-color: #6b1f1f; }
+.tw-js-lineas .err small { color: #ffb3b3; }
+.tw-js-banco { position: absolute; left: -9999px; top: 0; width: 420px; height: 10px; overflow: hidden; visibility: hidden; }
+.tw-js-banco iframe { width: 400px; height: 300px; border: 0; }
+@media (max-width: 900px) { .tw-js-consolas { grid-template-columns: 1fr; } }

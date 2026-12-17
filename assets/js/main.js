@@ -8,6 +8,7 @@ import { CLASE_CSS } from './web/pasos-css.js';
 import { vistaPractica } from './vistas/practica.js';
 import { vistaIguala } from './vistas/iguala.js';
 import { vistaColoca } from './vistas/coloca.js';
+import { vistaArreglaJS } from './vistas/arreglajs.js';
 
 const main = document.getElementById('contenido');
 let actual = null;
@@ -29,6 +30,7 @@ const RUTAS = [
   [/^practica$/, () => vistaPractica()],
   [/^css$/, () => vistaIguala()],
   [/^coloca(?:\?caso=(\d+))?$/, m => vistaColoca(m[1] ? +m[1] : null)],
+  [/^js$/, () => vistaArreglaJS()],
 ];
 
 let turno = 0;
