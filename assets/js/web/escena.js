@@ -1,7 +1,10 @@
 // escena.js — Clases animadas: a la izquierda VS Code, a la derecha el navegador.
-// La usan «Mi primer sitio web» (Tema 2, pasos.js) y «Mi primera hoja de estilos» (Tema 3, pasos-css.js).
+// La usan «Mi primer sitio web» (Tema 2, pasos.js), «Mi primera hoja de estilos» (Tema 3, pasos-css.js) y
+// «Mi primer script» (Tema 3, pasos-js.js).
 // Los pasos usan el ctx de aquí: crear ficheros, escribir código, ver la página, ratón, bocadillos…
 // Los ficheros pueden ir en carpetas («css/estilos.css»), y el navegador carga las hojas enlazadas con <link>.
+// En la clase de JavaScript también ejecuta los scripts enlazados: consola, errores con su línea y ventanas de
+// alert y prompt dibujadas (no las del navegador de verdad).
 import { h } from '../util.js';
 import { animar, esperar, ease, actualizarAnimaciones, cancelarAnimaciones, alMomento, velocidad, pausar, enReloj, quitarReloj } from './anim.js';
 import { validar, trocear, VACIOS } from './validador.js';
@@ -59,6 +62,24 @@ export function resaltarCss(linea) {
   return out;
 }
 
+// JavaScript: comentarios, textos, números, palabras clave y nombres de función. Va línea a línea.
+const CLAVES_JS = new Set(['const', 'let', 'var', 'function', 'return', 'if', 'else', 'for', 'while', 'true', 'false', 'null', 'undefined', 'typeof', 'new']);
+export function resaltarJs(linea) {
+  let out = '', i = 0, m;
+  const re = /(\/\/.*$)|("(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?|`(?:[^`\\]|\\.)*`?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_$][\w$]*)(\s*\()?/g;
+  // entre nombre y nombre, tras el punto, se deja partir la línea: document.<wbr>querySelector
+  const hueco = t => escH(t).replace(/\./g, '.<wbr>');
+  while ((m = re.exec(linea))) {
+    out += hueco(linea.slice(i, m.index));
+    if (m[1]) out += `<span class="c-com">${escH(m[1])}</span>`;
+    else if (m[2]) out += `<span class="c-val">${escH(m[2]).replace(/\$\{[^}]*\}/g, x => `<span class="c-var">${x}</span>`)}</span>`;
+    else if (m[3]) out += `<span class="c-num">${m[3]}</span>`;
+    else out += `<span class="${CLAVES_JS.has(m[4]) ? 'c-key' : m[5] ? 'c-fn' : 'c-var'}">${m[4]}</span>${m[5] || ''}`;
+    i = m.index + m[0].length;
+  }
+  return out + hueco(linea.slice(i));
+}
+
 // ---------- Imágenes y vídeos «virtuales» de la carpeta web-t2 ----------
 const svg = s => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
 const ACTIVOS = {
@@ -76,15 +97,54 @@ function mojibake(s) {
   return s.replace(/[^\x00-\x7f]/g, c => unescape(encodeURIComponent(c)));
 }
 // leer(ruta): contenido de otro fichero de la carpeta (para las hojas de estilo enlazadas), o undefined si no existe
-export function paginaDe(codigo, nombre, leer = () => undefined) {
+// Lo que se mete en la página cuando se ejecutan scripts (opc.scripts): la consola, los errores y las ventanas de alert,
+// prompt y confirm se apuntan en __tw.eventos, y la escena los enseña después (consola de F12 y ventanas dibujadas).
+// prompt no se para a esperar: devuelve la siguiente respuesta de la lista que le da la escena.
+const enScript = t => t.replace(/</g, '\\u003c');
+const ARNES = respuestas => `<script>(function () {
+  var T = window.__tw = { eventos: [], respuestas: ${enScript(JSON.stringify(respuestas || []))}, k: 0, nuevo: null, actual: null };
+  var texto = function (v) { if (typeof v === 'string') return v; if (v === undefined) return 'undefined'; if (v === null) return 'null';
+    try { return typeof v === 'object' ? JSON.stringify(v) : String(v); } catch (e) { return String(v); } };
+  var meter = function (e) { T.eventos.push(e); if (T.nuevo) { try { T.nuevo(e); } catch (x) {} } };
+  var corto = function (f) { return String(f).split('/').pop(); };
+  var origen = function () { var m = /((?:[\\w.-]+\\/)*[\\w.-]+\\.js):(\\d+):\\d+/.exec(String(new Error().stack || '').split('\\n').slice(2).join('\\n')); return m ? corto(m[1]) + ':' + m[2] : ''; };
+  var log = function () { meter({ tipo: 'log', texto: Array.prototype.map.call(arguments, texto).join(' '), origen: origen() }); };
+  console.log = log; console.info = log; console.warn = log; console.error = log;
+  window.alert = function (t) { meter({ tipo: 'alert', texto: texto(t) }); };
+  window.prompt = function (p) { var r = T.k < T.respuestas.length ? T.respuestas[T.k++] : null; meter({ tipo: 'prompt', texto: texto(p), respuesta: r }); return r; };
+  window.confirm = function (t) { meter({ tipo: 'confirm', texto: texto(t), respuesta: true }); return true; };
+  window.onerror = function (msg, src, linea) {
+    var f = /\\.js$/.test(String(src)) ? String(src) : T.actual;
+    meter({ tipo: 'error', texto: String(msg).replace("Failed to execute 'appendChild' on 'Node': ", ''), origen: f ? corto(f) + ':' + linea : '', fichero: f, linea: linea });
+    return true;
+  };
+  // Un script enlazado: con defer espera a que esté leído todo el HTML; sin defer se ejecuta donde está la etiqueta
+  T.script = function (nombre, codigo, defer) {
+    var corre = function () {
+      if (codigo === null) { meter({ tipo: 'error', texto: 'Failed to load resource: net::ERR_FILE_NOT_FOUND', origen: corto(nombre) + ':1', fichero: null }); return; }
+      var s = document.createElement('script'); s.textContent = codigo + '\\n//# sourceURL=' + nombre;
+      T.actual = nombre; (document.head || document.documentElement).appendChild(s); T.actual = null;
+    };
+    if (defer && document.readyState === 'loading') document.addEventListener('DOMContentLoaded', corre); else corre();
+  };
+})();</` + `script>`;
+
+// opc.scripts: ejecuta los <script src="…"> con el fichero de la carpeta; opc.respuestas: lo que se contesta a los prompt
+export function paginaDe(codigo, nombre, leer = () => undefined, opc = {}) {
   let html = codigo;
   if (!/<meta\s+charset\s*=/i.test(html)) html = mojibake(html);
+  const base = nombre && nombre.includes('/') ? nombre.slice(0, nombre.lastIndexOf('/') + 1) : '';
+  if (opc.scripts) html = html.replace(/<script\b([^>]*)>[\s\S]*?<\/script>/gi, (m, at) => {
+    const src = (at.match(/\bsrc\s*=\s*["']([^"']*)["']/i) || [])[1];
+    if (src === undefined) return m;   // script interno: se ejecuta tal cual, donde está
+    const js = leer(base + src);
+    return `<script>__tw.script(${enScript(JSON.stringify(src))}, ${js === undefined ? 'null' : enScript(JSON.stringify(js))}, ${/\bdefer\b/i.test(at)})</` + `script>`;
+  });
   // <link rel="stylesheet" href="…">: si el fichero existe (con la ruta exacta, mayúsculas incluidas), se mete su CSS;
   // si no, el navegador no carga nada y tampoco avisa
   html = html.replace(/<link\b[^>]*>/gi, m => {
     if (!/\brel\s*=\s*["']?stylesheet/i.test(m)) return m;
     const href = (m.match(/\bhref\s*=\s*["']([^"']*)["']/i) || [])[1];
-    const base = nombre && nombre.includes('/') ? nombre.slice(0, nombre.lastIndexOf('/') + 1) : '';
     const css = href !== undefined ? leer(base + href) : undefined;
     return css === undefined ? '<!-- hoja no encontrada -->' : `<style data-hoja="${escH(href)}">${css.replace(/<\/style/gi, '')}</style>`;
   });
@@ -110,8 +170,9 @@ export function paginaDe(codigo, nombre, leer = () => undefined) {
     .tw-yt { width: 320px; aspect-ratio: 16/9; background: #111; color: #fff; display: grid; place-items: center; border-radius: 8px; font: 14px Arial; margin: 8px 0; }
     .tw-yt b { width: 56px; height: 40px; border-radius: 10px; background: #e5484d; display: grid; place-items: center; font-size: 20px; }
   </style>`;
-  if (/<head[^>]*>/i.test(html)) html = html.replace(/<head[^>]*>/i, m => m + css);
-  else html = css + html;
+  const cabeza = css + (opc.scripts ? ARNES(opc.respuestas) : '');
+  if (/<head[^>]*>/i.test(html)) html = html.replace(/<head[^>]*>/i, m => m + cabeza);
+  else html = cabeza + html;
   return html;
 }
 
@@ -137,11 +198,12 @@ export async function vistaEscena(cfg = CLASE_T2) {
   const vistaEl = h('div.tw-nav-vista');
   const devtools = h('div.tw-devtools', { hidden: true });
   const narrador = h('div.tw-narrador', { hidden: true });
+  const ventanas = h('div.tw-ventanas');   // alert, prompt y confirm dibujados encima de la página
   const navegador = h('section.tw-navegador', { 'aria-label': 'Navegador' },
     h('div.tw-nav-pestanas', h('div.tw-nav-pestana', h('span.tw-favicon', '◆'), navTitulo)),
     h('div.tw-nav-barra', h('span', '←'), h('span', '→'), h('span.tw-recargar', '⟳'), navUrl, navAncho),
     vistaEl, devtools);
-  vistaEl.append(iframe, narrador);
+  vistaEl.append(iframe, narrador, ventanas);
 
   /* --- Lista de pasos, ratón, bocadillos y barra --- */
   const lista = h('ol.tw-lista');
@@ -171,12 +233,14 @@ export async function vistaEscena(cfg = CLASE_T2) {
   const temporizadores = new Set();
   function estadoNuevo() {
     const e = { archivos: new Map(), carpetas: new Map(), abierto: null, pestanas: [], sinGuardar: new Set(), resalte: null, cursor: null,
-      nav: { tipo: 'vacio', archivo: null, url: '', html: '' }, devtools: false, semantica: false, raiz: cfg.raiz, pantalla: null, panel: null };
+      nav: { tipo: 'vacio', archivo: null, url: '', html: '' }, devtools: false, semantica: false, raiz: cfg.raiz, pantalla: null, panel: null,
+      // clase de JavaScript: pestaña Consola de F12, respuestas a los prompt, si el último alert se queda a la vista y lo tecleado en la consola
+      consola: false, respuestas: [], dejar: false, tecleado: [] };
     if (cfg.inicial) cfg.inicial(e);
     return e;
   }
   const base = n => n.split('/').pop();
-  const icono = n => /\.html?$/.test(n) ? '.html' : /\.css$/.test(n) ? '.css' : '';
+  const icono = n => /\.html?$/.test(n) ? '.html' : /\.css$/.test(n) ? '.css' : /\.js$/.test(n) ? '.js' : '';
 
   /* ---------- Pintar ---------- */
   function pintarExplorador() {
@@ -206,7 +270,7 @@ export async function vistaEscena(cfg = CLASE_T2) {
       const ini = pos, fin = pos + l.length; pos = fin + 1;
       const marcada = E.resalte && fin >= r0 && ini < r1 && !(ini === r1);
       const d = h('div.tw-linea' + (marcada ? '.nueva' : ''), h('span.n', String(i + 1)));
-      const c = h('span.t'); c.innerHTML = (/\.css$/.test(E.abierto) ? resaltarCss(l) : resaltar(l)) || ' ';
+      const c = h('span.t'); c.innerHTML = (/\.css$/.test(E.abierto) ? resaltarCss(l) : /\.js$/.test(E.abierto) ? resaltarJs(l) : resaltar(l)) || ' ';
       d.append(c);
       if (E.cursor !== null && E.cursor >= ini && E.cursor <= fin) d.classList.add('cursor');
       return d;
@@ -229,7 +293,7 @@ export async function vistaEscena(cfg = CLASE_T2) {
       const cod = E.archivos.get(n.archivo);
       if (cod === undefined) html = pagina404(n.archivo);
       else if (!/\.html?$/.test(n.archivo)) html = `<pre style="font:14px monospace;white-space:pre-wrap;margin:10px">${escH(cod)}</pre>`;
-      else html = paginaDe(cod, n.archivo, ruta => E.archivos.get(ruta));
+      else html = paginaDe(cod, n.archivo, ruta => E.archivos.get(ruta), cfg.scripts ? { scripts: true, respuestas: E.respuestas } : {});
       navUrl.textContent = !n.archivo ? '' : n.servidor ? `https://lucia.ejemplo.es/${n.archivo}` : `file:///C:/Users/Lucia/Documents/${E.raiz}/${n.archivo}`;
     } else if (n.tipo === 'html') { html = n.html; navUrl.textContent = n.url; }
     else { html = '<body style="margin:0;background:#fff"></body>'; navUrl.textContent = ''; }
@@ -269,7 +333,18 @@ export async function vistaEscena(cfg = CLASE_T2) {
     const d = iframe.contentDocument;
     if (!d) return;
     if (E.semantica) d.documentElement.classList.add('tw-sem');
-    if (E.panel) pintarDevtools();
+    // Scripts: lo que ha apuntado el arnés al cargar. Si un paso se está viendo a velocidad normal, lo irá enseñando
+    // reproducir(); si no (salto de paso o página abierta a mano), se enseña todo de golpe.
+    const T = iframe.contentWindow && iframe.contentWindow.__tw;
+    registro = T ? T.eventos : []; mostrados = 0; reproduciendo = false; ventanas.replaceChildren();
+    if (T) T.nuevo = alEvento;
+    if (!(ocupado && !velocidad.instantaneo)) {
+      for (const c of E.tecleado) evaluarEnConsola(c);
+      mostrados = registro.length;
+      const ultimo = registro[registro.length - 1];
+      if (E.dejar && ultimo && ultimo.tipo === 'alert') ventanas.append(ventana(ultimo));
+    }
+    if (E.panel || E.consola) pintarDevtools();
     const t = d.title && d.title.trim();
     navTitulo.textContent = E.nav.tipo === 'archivo' ? (t || E.nav.archivo || 'Sin título') : (t || E.nav.url);
     // enlaces y formularios: los gestiona la escena (así funcionan sin servidor)
@@ -283,18 +358,25 @@ export async function vistaEscena(cfg = CLASE_T2) {
       else if (href.startsWith('#')) {}
       else { E.nav = { tipo: 'archivo', archivo: decodeURI(href) }; pintarNavegador(); pintarDevtools(); }
     });
-    d.addEventListener('submit', ev => { ev.preventDefault(); enviarFormulario(ev.target); }, true);
+    // El formulario: primero lo ve el script de la página; si no cancela el envío, lo «envía» la escena
+    d.addEventListener('submit', ev => { if (ev.defaultPrevented) { enviado = false; return; } ev.preventDefault(); enviado = enviarFormulario(ev.target); });
   }
   function pagina404(ruta) {
     return `<body style="font:16px Arial;margin:30px;color:#333"><h1 style="font-size:22px">No se puede acceder a este archivo</h1><p>Es posible que se haya movido, editado o eliminado.</p><p style="color:#888">ERR_FILE_NOT_FOUND · ${escH(String(ruta || ''))}</p></body>`;
   }
-  function enviarFormulario(form) {
+  let enviado = false;
+  // La validación de HTML5 (required): va antes que el evento submit, como en el navegador
+  function faltaAlgo(form) {
     for (const c of form.elements) {
       if (c.required && ((c.type === 'checkbox' && !c.checked) || (c.type !== 'checkbox' && !c.value))) {
         burbuja(c.type === 'checkbox' ? 'Marca esta casilla si quieres continuar' : 'Completa este campo', { el: c, doc: true }, 'peligro');
-        return false;
+        return true;
       }
     }
+    return false;
+  }
+  function enviarFormulario(form) {
+    if (faltaAlgo(form)) return false;
     const datos = [...new FormData(form).entries()];
     E.nav = { tipo: 'html', url: 'servidor-del-instituto.es/enviar', html: `<body style="font:16px Arial;margin:24px"><h2 style="font-size:20px">Datos que han llegado al servidor</h2>
       <table style="border-collapse:collapse">${datos.map(([k, v]) => `<tr><td style="border:1px solid #bbb;padding:4px 10px"><b>${escH(k)}</b></td><td style="border:1px solid #bbb;padding:4px 10px">${escH(String(v))}</td></tr>`).join('')}</table>
@@ -311,6 +393,7 @@ export async function vistaEscena(cfg = CLASE_T2) {
     if (!E.devtools) return;
     // Un panel a medida (Estilos, Calculado…), hecho por el paso con lo que hay de verdad en la vista
     if (E.panel) { devtools.replaceChildren(E.panel(iframe.contentDocument, h)); return; }
+    if (E.consola) { pintarConsola(); return; }
     const cod = E.nav.tipo === 'archivo' ? E.archivos.get(E.nav.archivo) || '' : '';
     let prof = 0;
     const filas = [];
@@ -328,6 +411,66 @@ export async function vistaEscena(cfg = CLASE_T2) {
       }
     }
     devtools.replaceChildren(h('div.tw-dt-tabs', h('b', 'Elementos'), h('span', 'Consola'), h('span', 'Red')), h('div.tw-dt-arbol', filas));
+  }
+
+  /* ---------- Scripts: consola de F12 y ventanas de alert y prompt ---------- */
+  let registro = [], mostrados = 0, reproduciendo = false, tecleando = '';
+  const esVentana = e => e.tipo === 'alert' || e.tipo === 'prompt' || e.tipo === 'confirm';
+  function pintarConsola() {
+    const filas = registro.slice(0, mostrados).filter(e => !esVentana(e)).map(e =>
+      h('div.tw-con-fila.' + e.tipo, h('span.s', e.tipo === 'entrada' ? '>' : e.tipo === 'salida' ? '<' : e.tipo === 'error' ? '✕' : ''), h('span.t', e.texto), e.origen ? h('span.o', e.origen) : null));
+    const caja = h('div.tw-consola', filas, h('div.tw-con-fila.entrada.viva', h('span.s', '>'), h('span.t', tecleando), h('i.tw-con-cursor')));
+    devtools.replaceChildren(h('div.tw-dt-tabs', h('span', 'Elementos'), h('b', 'Consola'), h('span', 'Red')), caja);
+    caja.scrollTop = caja.scrollHeight;
+  }
+  const repintarConsola = () => { if (E.devtools && E.consola && !E.panel) pintarConsola(); };
+  // Como responde la consola de Chrome a lo que se escribe en ella: los textos, entre comillas
+  const comoConsola = v => typeof v === 'string' ? `'${v}'` : v === undefined ? 'undefined' : v === null ? 'null' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+  function evaluarEnConsola(codigo) {
+    let r, tipo = 'salida';
+    try { r = comoConsola(iframe.contentWindow.eval(codigo)); } catch (e) { r = `Uncaught ${e.name}: ${e.message}`; tipo = 'error'; }
+    registro.push({ tipo: 'entrada', texto: codigo }, { tipo, texto: r });
+  }
+  // Una ventana de las que abre la página. alCerrar la llama su botón (también a mano).
+  function ventana(ev) {
+    const campo = ev.tipo === 'prompt' ? h('div.tw-ven-campo') : null;
+    const cerrar = () => { v.remove(); };
+    const aceptar = h('button.tw-ven-ok', { type: 'button', onclick: cerrar }, 'Aceptar');
+    const cancelar = ev.tipo === 'alert' ? null : h('button.tw-ven-no', { type: 'button', onclick: cerrar }, 'Cancelar');
+    const v = h('div.tw-ventana', { role: 'dialog', 'aria-label': 'Ventana de la página' }, h('b', 'Esta página dice'), h('p', ev.texto), campo, h('div.tw-ven-botones', aceptar, cancelar));
+    v.campo = campo; v.aceptar = aceptar; v.cancelar = cancelar;
+    return v;
+  }
+  // Algo nuevo después de cargar (un clic que escribe en la consola o abre un alert). Si un paso está en marcha, lo
+  // enseña él con reproducir(); si alguien toca la página a mano, sale al momento.
+  function alEvento() {
+    if (reproduciendo || (ocupado && !velocidad.instantaneo)) return;
+    while (mostrados < registro.length) { const ev = registro[mostrados++]; if (esVentana(ev)) ventanas.append(ventana(ev)); }
+    repintarConsola();
+  }
+  // Enseña, en orden, lo que el script ha hecho desde la última vez: líneas de consola de una en una y ventanas que se
+  // contestan solas. Con dejar, un alert que sea lo último se queda abierto hasta el paso siguiente.
+  // Con prisa, las preguntas (prompt) pasan rápido: para los pasos en los que ya se han visto despacio.
+  async function reproducir({ dejar = false, prisa = false } = {}) {
+    if (velocidad.instantaneo) { mostrados = registro.length; return; }
+    await vistaLista();
+    reproduciendo = true;
+    while (mostrados < registro.length) {
+      const ev = registro[mostrados];
+      if (!esVentana(ev)) { mostrados++; repintarConsola(); await esperar(ev.tipo === 'error' ? 900 : 260); continue; }
+      const v = ventana(ev); ventanas.append(v);
+      if (ev.tipo === 'prompt' && ev.respuesta !== null) {
+        const k = prisa ? 0.3 : 1, r = String(ev.respuesta);
+        await esperar(700 * k);
+        await animar(Math.min(900, 200 + r.length * 90) * k, t => { v.campo.textContent = r.slice(0, Math.round(r.length * t)); }, ease.lineal);
+        await esperar(450 * k);
+      } else await esperar(1700);
+      mostrados++;
+      if (dejar && ev.tipo === 'alert' && mostrados === registro.length) break;
+      await clic({ dom: ev.tipo === 'prompt' && ev.respuesta === null ? v.cancelar : v.aceptar });
+      v.remove(); await esperar(300);
+    }
+    reproduciendo = false; repintarConsola();
   }
 
   /* ---------- Efectos ---------- */
@@ -499,12 +642,79 @@ export async function vistaEscena(cfg = CLASE_T2) {
       E.sinGuardar.clear(); E.resalte = null; E.cursor = null; pintarPestanas(); pintarCodigo();
     },
     // El navegador abre (o recarga, F5) un fichero
-    async ver(nombre, { servidor = false } = {}) {
+    async ver(nombre, { servidor = false, dejar = false, prisa = false } = {}) {
       E.nav = { tipo: 'archivo', archivo: nombre, servidor };
-      htmlCargado = null;
+      E.dejar = dejar; E.tecleado = [];
+      htmlCargado = null; ventanas.replaceChildren();
       if (!velocidad.instantaneo) navegador.classList.add('recargando');
       pintarNavegador(); pintarDevtools();
-      if (!velocidad.instantaneo) { await vistaLista(); await esperar(250); navegador.classList.remove('recargando'); }
+      if (!velocidad.instantaneo) { await vistaLista(); await esperar(250); navegador.classList.remove('recargando'); await reproducir({ dejar, prisa }); }
+    },
+    /* --- Clase de JavaScript --- */
+    // Abre (o cierra) F12 por la pestaña Consola
+    consola(on = true) { E.consola = on; E.panel = null; E.devtools = on; pintarDevtools(); },
+    // Lo que contestará el usuario a los prompt de la próxima carga
+    responder(lista) { E.respuestas = lista.map(String); },
+    reproducir,
+    // Escribe una orden en la consola y pulsa Intro
+    async teclear(codigo) {
+      E.tecleado.push(codigo);
+      if (velocidad.instantaneo) return;
+      await vistaLista();
+      await animar(Math.min(1400, 300 + codigo.length * 70), t => { tecleando = codigo.slice(0, Math.round(codigo.length * t)); repintarConsola(); }, ease.lineal);
+      await esperar(350);
+      tecleando = ''; evaluarEnConsola(codigo); mostrados = registro.length; repintarConsola();
+      await esperar(500);
+    },
+    // Pulsa de verdad un elemento de la página (se ejecutan sus eventos) y enseña lo que provoque
+    async pulsar(css, i = 0) {
+      if (velocidad.instantaneo) return;
+      const e = iframe.contentDocument?.querySelectorAll(css)[i];
+      if (!e) return;
+      await clic({ el: e, doc: true });
+      e.click();
+      await esperar(250);
+      await reproducir();
+    },
+    // Escribe en un campo de la página, letra a letra, con su evento input
+    async teclearEn(css, texto) {
+      const e = iframe.contentDocument?.querySelector(css);
+      if (!e) return;
+      const pon = v => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); };
+      if (velocidad.instantaneo) { pon(texto); return; }
+      await clic({ el: e, doc: true });
+      e.classList.add('tw-marca');
+      await animar(Math.min(1600, 250 + texto.length * 110), t => { const v = texto.slice(0, Math.round(texto.length * t)); if (v !== e.value) pon(v); }, ease.lineal);
+      if (e.value !== texto) pon(texto);
+      await esperar(300);
+      e.classList.remove('tw-marca');
+      await reproducir();
+    },
+    // Marca una casilla de la página
+    async casilla(css) {
+      const e = iframe.contentDocument?.querySelector(css);
+      if (!e) return;
+      if (!velocidad.instantaneo) await clic({ el: e, doc: true });
+      e.checked = true; e.dispatchEvent(new Event('change', { bubbles: true }));
+    },
+    // El panel de F12, para señalarlo con un bocadillo: { dom: ctx.f12 }
+    get f12() { return devtools; },
+    // Lleva la página hasta un elemento (sin mover la página de fuera)
+    async irA(css, i = 0) {
+      const d = iframe.contentDocument, e = d && d.querySelectorAll(css)[i], s = d && d.scrollingElement;
+      if (!e || !s) return;
+      const r = e.getBoundingClientRect(), alto = iframe.contentWindow.innerHeight;
+      const destino = Math.max(0, s.scrollTop + r.top - Math.max(20, (alto - r.height) / 2));
+      if (velocidad.instantaneo) { s.scrollTop = destino; return; }
+      const de = s.scrollTop;
+      await animar(450, t => { s.scrollTop = de + (destino - de) * t; });
+    },
+    // Cierra con el ratón la ventana (alert) que se haya quedado abierta
+    async aceptar() {
+      const v = ventanas.lastElementChild;
+      if (!v) return;
+      if (!velocidad.instantaneo) await clic({ dom: v.aceptar });
+      v.remove(); E.dejar = false;
     },
     async verHtml(url, html) {
       E.nav = { tipo: 'html', url, html };
@@ -566,7 +776,14 @@ export async function vistaEscena(cfg = CLASE_T2) {
       await esperar(ms * 0.6);
     },
     // Simula enviar el formulario de la vista
-    enviar() { const f = iframe.contentDocument?.querySelector('form'); return f ? enviarFormulario(f) : false; },
+    // Como pulsar el botón de enviar: validación de HTML5, evento submit (lo puede cancelar el script) y envío
+    enviar() {
+      const f = iframe.contentDocument?.querySelector('form');
+      if (!f || faltaAlgo(f)) return false;
+      enviado = false;
+      f.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      return enviado;
+    },
     doc: () => iframe.contentDocument,
   };
 
@@ -574,11 +791,11 @@ export async function vistaEscena(cfg = CLASE_T2) {
   async function construir(n) {
     const mia = ++generacion;
     cancelarAnimaciones();
-    capa.replaceChildren(); raton.classList.remove('visible'); narrador.hidden = true;
+    capa.replaceChildren(); raton.classList.remove('visible'); narrador.hidden = true; ventanas.replaceChildren(); tecleando = '';
     E = estadoNuevo();
     ocupado = true;
     // igual que al avanzar paso a paso: lo que deja a la vista un paso (F12, cajas semánticas) se quita al hacer el siguiente
-    await alMomento(async () => { for (let i = 0; i < n; i++) { if (i) { E.semantica = false; E.devtools = false; E.panel = null; } await PASOS[i].hacer(ctx); } });
+    await alMomento(async () => { for (let i = 0; i < n; i++) { if (i) { E.semantica = false; E.devtools = false; E.panel = null; E.consola = false; E.dejar = false; } await PASOS[i].hacer(ctx); } });
     if (mia !== generacion) return false;
     E.resalte = null; E.cursor = null;
     hecho = n; ocupado = false; enCurso = null; sinPausa();
@@ -599,7 +816,8 @@ export async function vistaEscena(cfg = CLASE_T2) {
     ocupado = true; mensajeMal = null; enCurso = i; fin = false; pendiente = false; quitado = false; refrescar();
     // lo que se quedó a la vista en el paso anterior (cajas semánticas, F12) se quita al avanzar
     if (E.semantica) ctx.semantica(false);
-    if (E.devtools) { E.panel = null; ctx.devtools(false); }
+    if (E.devtools) { E.panel = null; E.consola = false; ctx.devtools(false); }
+    ventanas.replaceChildren(); E.dejar = false;
     try { await PASOS[i].hacer(ctx); } catch (e) { console.error(e); }
     if (mia !== generacion) return;
     raton.classList.remove('visible');
@@ -616,7 +834,8 @@ export async function vistaEscena(cfg = CLASE_T2) {
     ocupado = true; mensajeMal = p; enCurso = i; refrescar();
     // como al avanzar: lo que dejó a la vista el paso anterior (F12, cajas semánticas) se quita
     if (E.semantica) ctx.semantica(false);
-    if (E.devtools) { E.panel = null; ctx.devtools(false); }
+    if (E.devtools) { E.panel = null; E.consola = false; ctx.devtools(false); }
+    ventanas.replaceChildren(); E.dejar = false;
     try { await p.mal(ctx); escena.dataset.mal = 'visto'; await esperar(1500); } catch (e) { console.error(e); }
     delete escena.dataset.mal;
     if (mia !== generacion) return;

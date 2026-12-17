@@ -5,6 +5,7 @@ import { vistaTema } from './vistas/temas.js';
 import { crearLateral } from './lateral.js';
 import { vistaEscena } from './web/escena.js';
 import { CLASE_CSS } from './web/pasos-css.js';
+import { CLASE_JS } from './web/pasos-js.js';
 import { vistaPractica } from './vistas/practica.js';
 import { vistaIguala } from './vistas/iguala.js';
 import { vistaColoca } from './vistas/coloca.js';
@@ -27,6 +28,7 @@ const RUTAS = [
   [/^tema\/([\w-]+)$/, m => vistaTema(m[1])],
   [/^clase$/, () => vistaEscena()],
   [/^css-clase$/, () => vistaEscena(CLASE_CSS)],
+  [/^js-clase$/, () => vistaEscena(CLASE_JS)],
   [/^practica$/, () => vistaPractica()],
   [/^css$/, () => vistaIguala()],
   [/^coloca(?:\?caso=(\d+))?$/, m => vistaColoca(m[1] ? +m[1] : null)],

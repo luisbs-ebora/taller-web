@@ -276,3 +276,37 @@
 .tw-js-banco { position: absolute; left: -9999px; top: 0; width: 420px; height: 10px; overflow: hidden; visibility: hidden; }
 .tw-js-banco iframe { width: 400px; height: 300px; border: 0; }
 @media (max-width: 900px) { .tw-js-consolas { grid-template-columns: 1fr; } }
+
+/* Clase «Mi primer script»: colores de JavaScript, consola de F12 y ventanas de alert y prompt */
+.c-key { color: #c586c0; } .c-fn { color: #dcdcaa; } .c-var { color: #9cdcfe; } .c-num { color: #b5cea8; }
+.tw-arbol li.js::before { content: 'JS '; color: #e8d44d; font: 700 10px var(--f-mono); }
+.tw-pest .ico.js::before { content: 'JS'; color: #e8d44d; font: 700 10px var(--f-mono); }
+.tw-consola { overflow: auto; flex: 1; font: 13px/1.5 var(--f-mono); color: #202124; }
+.tw-con-fila { display: flex; gap: 8px; padding: 2px 10px 2px 6px; border-bottom: 1px solid #f0f0f0; }
+.tw-con-fila .s { flex: none; width: 14px; text-align: center; color: #9aa0a6; }
+.tw-con-fila .t { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tw-con-fila .o { flex: none; color: #5f6368; text-decoration: underline; font-size: 12px; }
+.tw-con-fila.error { background: #fdecea; color: #c5221f; border-bottom-color: #f7c8c3; }
+.tw-con-fila.error .s, .tw-con-fila.error .o { color: #c5221f; }
+.tw-con-fila.entrada .t { color: #1a1aa6; }
+.tw-con-fila.salida .t { color: #1a1aa6; font-weight: 700; }
+.tw-con-fila.viva { border-bottom: 0; }
+.tw-con-fila.viva .s { color: #1a73e8; font-weight: 700; }
+.tw-con-fila.viva .t { flex: none; }
+.tw-con-cursor { width: 1px; height: 1.2em; background: #202124; animation: tw-parpadea 1s steps(1) infinite; }
+@keyframes tw-parpadea { 50% { opacity: 0; } }
+.tw-ventanas { position: absolute; left: 0; right: 0; top: 0; display: grid; justify-items: center; gap: 6px; padding-top: 6px; pointer-events: none; z-index: 2; }
+.tw-ventana { pointer-events: auto; width: min(360px, calc(100% - 24px)); background: #fff; border: 1px solid #c4c7cc; border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .28); padding: 12px 16px; font: 14px/1.4 var(--f-texto); color: #202124; animation: tw-ventana .18s ease-out; }
+@keyframes tw-ventana { from { transform: translateY(-8px); opacity: 0; } }
+.tw-ventana b { display: block; font-size: 15px; margin-bottom: 6px; }
+.tw-ventana p { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tw-ven-campo { min-height: 30px; border: 2px solid #1a73e8; border-radius: 6px; padding: 3px 8px; margin-bottom: 10px; font: 14px var(--f-texto); }
+.tw-ven-botones { display: flex; justify-content: flex-end; gap: 8px; }
+.tw-ven-botones button { font: 700 13px var(--f-texto); border-radius: 999px; padding: 5px 16px; cursor: pointer; }
+.tw-ven-ok { background: #1a73e8; color: #fff; border: 1px solid #1a73e8; }
+.tw-ven-no { background: #fff; color: #1a73e8; border: 1px solid #c4c7cc; }
+.tw-escena.clase .tw-consola { font-size: 16px; }
+.tw-escena.clase .tw-ventana { width: min(460px, calc(100% - 24px)); font-size: 18px; }
+.tw-escena.clase .tw-ventana b { font-size: 19px; }
+.tw-escena.clase .tw-ven-campo { font-size: 18px; min-height: 36px; }
+.tw-escena.clase .tw-ven-botones button { font-size: 16px; }
